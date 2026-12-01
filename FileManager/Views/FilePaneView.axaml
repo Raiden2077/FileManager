@@ -1,0 +1,143 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="using:FileManager.ViewModels"
+             xmlns:models="using:FileManager.Models"
+             x:DataType="vm:FilePanelViewModel"
+             mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
+             x:Class="FileManager.Views.FilePaneView">
+<Grid RowDefinitions="Auto, *">
+    <Grid ColumnDefinitions="Auto, Auto, Auto, Auto, 2*, *">
+        <Button
+            Grid.Column="0"
+            Margin="6"
+            Command="{Binding GoBackCommand}"
+            Background="Transparent">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <PathIcon Data="{StaticResource ArrowLeftIcon}" Width="16" Height="16" />
+            </StackPanel>
+            <ToolTip.Tip>Назад</ToolTip.Tip>
+        </Button>
+        <Button 
+            Grid.Column="1"
+            Margin="6"
+            Command="{Binding GoForwardCommand}"
+            Background="Transparent">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <PathIcon Data="{StaticResource ArrowRightIcon}" Width="16" Height="16" />
+            </StackPanel>
+            <ToolTip.Tip>Вперед</ToolTip.Tip>
+        </Button>
+        <Button 
+            Grid.Column="2"
+            Margin="6"
+            Command="{Binding GoUpCommand}"
+            Background="Transparent">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <PathIcon Data="{StaticResource ArrowUpIcon}" Width="16" Height="16" />
+            </StackPanel>
+            <ToolTip.Tip>Вверх</ToolTip.Tip>
+        </Button>
+        <Button
+            Grid.Column="3"
+            Margin="6"
+            Command="{Binding RefreshCommand}"
+            Background="Transparent">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <PathIcon Data="{StaticResource RefreshIcon}" Width="16" Height="16" />
+            </StackPanel>
+            <ToolTip.Tip>Обновить</ToolTip.Tip>
+        </Button>
+        <TextBox
+            KeyDown="OnKeyEnterDown"
+            Grid.Column="4"
+            Margin="6"
+            Height="32"
+            VerticalContentAlignment="Center"
+            PlaceholderText="Введите путь..."
+            Text="{Binding CurrentPath, Mode=OneWay}"/>
+        <TextBox
+            Grid.Column="5"
+            Margin="6"
+            Height="32"
+            VerticalContentAlignment="Center"
+            PlaceholderText="Поиск..."
+            Text="{Binding SearchQuery, Mode=TwoWay}">
+            <TextBox.InnerRightContent>
+                <Button Content="✕" Command="{Binding ClearSearchCommand}"
+                        Background="Transparent" BorderThickness="0" 
+                        Margin="4" MinHeight="0" MinWidth="0" Padding="4, 0" VerticalAlignment="Center"
+                        IsVisible="{Binding !IsSearchEmpty}"/>
+            </TextBox.InnerRightContent>
+            </TextBox>
+    </Grid>
+    <!-- Таблица файлов -->
+        <Grid Grid.Row="1"
+              RowDefinitions="Auto, *"
+              Grid.IsSharedSizeScope="True">
+            
+            <!-- Шапка колонок -->
+            <Border Grid.Row="0"
+                Background="{DynamicResource SystemControlBackgroundListLowBrush}"
+                BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}"
+                BorderThickness="0,1,0,1"
+                Padding="12,6">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" SharedSizeGroup="NameCol" />
+                        <ColumnDefinition Width="Auto" SharedSizeGroup="DateCol" />
+                        <ColumnDefinition Width="Auto" SharedSizeGroup="TypeCol" />
+                        <ColumnDefinition Width="Auto" SharedSizeGroup="SizeCol" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Column="0" Text="Имя" FontWeight="SemiBold" Opacity="0.8" />
+                    <TextBlock Grid.Column="1" Text="Дата изменения" FontWeight="SemiBold" Opacity="0.8" Margin="12,0" />
+                    <TextBlock Grid.Column="2" Text="Тип" FontWeight="SemiBold" Opacity="0.8" Margin="12,0" />
+                    <TextBlock Grid.Column="3" Text="Размер" FontWeight="SemiBold" Opacity="0.8" Margin="12,0" />
+                </Grid>
+            </Border>
+
+            <!-- Список -->
+            <ListBox Grid.Row="1"
+                     ItemsSource="{Binding DirectoryContent}"
+                     SelectedItem="{Binding SelectedItem}"
+                     DoubleTapped="OnItemDoubleTapped"
+                     Background="Transparent">
+                <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="models:FileSystemItemModel">
+                        <Grid VerticalAlignment="Center">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" SharedSizeGroup="NameCol" />
+                                <ColumnDefinition Width="Auto" SharedSizeGroup="DateCol" />
+                                <ColumnDefinition Width="Auto" SharedSizeGroup="TypeCol" />
+                                <ColumnDefinition Width="Auto" SharedSizeGroup="SizeCol" />
+                            </Grid.ColumnDefinitions>
+                            
+                            <!-- Иконка + Имя -->
+                            <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                <PathIcon Data="{StaticResource DriveIcon}" Width="16" Height="16" Foreground="#5DADE2" IsVisible="{Binding IsDrive}"/>
+                                <PathIcon Data="{StaticResource FolderIcon}" Width="16" Height="16" Foreground="#F5B041" IsVisible="{Binding IsRegularFolder}"/>
+                                <PathIcon Data="{StaticResource FileIcon}" Width="16" Height="16" Opacity="0.75" IsVisible="{Binding !IsDirectory}"/>
+                                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                            </StackPanel>
+
+                            <TextBlock Grid.Column="1" Text="{Binding ModifiedAt, StringFormat='{}{0:dd.MM.yyyy HH:mm}'}" Margin="12,0" Opacity="0.8" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="2" Text="{Binding Extension}" Margin="12,0" Opacity="0.8" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="3" Text="{Binding FormattedSize}" Margin="12,0" HorizontalAlignment="Right" Opacity="0.8" VerticalAlignment="Center" />
+                        </Grid>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+                <ListBox.ContextMenu>
+                    <ContextMenu>
+                        <MenuItem Header="Копировать" Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).CopyCommand}"/>
+                        <MenuItem Header="Вырезать" Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).MoveCommand}"/>
+                        <MenuItem Header="Вставить" Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).PasteCommand}"/>
+                        <Separator/>
+                        <MenuItem Header="Переименовать" Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).OpenRenameDialogCommand}"/>
+                        <MenuItem Header="Удалить" Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).DeleteCommand}"/>
+                    </ContextMenu>
+                </ListBox.ContextMenu>
+            </ListBox>
+        </Grid>
+    </Grid>
+</UserControl>
