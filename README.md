@@ -43,8 +43,6 @@ LibVLCSharp и VideoLAN.LibVLC.
 - LibVLCSharp и LibVLC — LGPL-2.1 (динамическое связывание);
 - .NET — MIT.
 
-Тестовый ролик Big Buck Bunny (Blender Foundation) распространяется по лицензии
-Creative Commons Attribution 3.0 и не входит в поставку приложения.
 
 ## Ограничения
 
