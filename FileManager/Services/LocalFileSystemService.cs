@@ -34,40 +34,34 @@ namespace FileManager.Services
                 {
                     AttributesToSkip = showHiddenFiles ? FileAttributes.None : FileAttributes.Hidden | FileAttributes.System
                 };
-                try
+
+                if (directory.Exists)
                 {
-                    if (directory.Exists)
+                    foreach (var dir in directory.GetDirectories("*", options))
                     {
-                        foreach (var dir in directory.GetDirectories("*", options))
-                        {
-                            ct.ThrowIfCancellationRequested();
-                            if (!showHiddenFiles && dir.Name.StartsWith('.')) continue;
-                            rawFile.Name = dir.Name;
-                            rawFile.ModifiedAt = dir.LastWriteTimeUtc;
-                            rawFile.IsDirectory = true;
-                            rawFile.FullPath = dir.FullName;
-                            formattedDirectoryContent.Add(rawFile);
-                            rawFile = new();
-                        }
-                        foreach (var file in directory.GetFiles("*", options))
-                        {
-                            ct.ThrowIfCancellationRequested();
-                            if (!showHiddenFiles && file.Name.StartsWith('.')) continue;
-                            rawFile.Name = file.Name;
-                            rawFile.ModifiedAt = file.LastWriteTimeUtc;
-                            rawFile.FullPath = file.FullName;
-                            rawFile.Extension = file.Extension;
-                            rawFile.SizeBytes = file.Length;
-                            formattedDirectoryContent.Add(rawFile);
-                            rawFile = new();
-                        }
+                        ct.ThrowIfCancellationRequested();
+                        if (!showHiddenFiles && dir.Name.StartsWith('.')) continue;
+                        rawFile.Name = dir.Name;
+                        rawFile.ModifiedAt = dir.LastWriteTimeUtc;
+                        rawFile.IsDirectory = true;
+                        rawFile.FullPath = dir.FullName;
+                        formattedDirectoryContent.Add(rawFile);
+                        rawFile = new();
                     }
-                    else { return []; }
+                    foreach (var file in directory.GetFiles("*", options))
+                    {
+                        ct.ThrowIfCancellationRequested();
+                        if (!showHiddenFiles && file.Name.StartsWith('.')) continue;
+                        rawFile.Name = file.Name;
+                        rawFile.ModifiedAt = file.LastWriteTimeUtc;
+                        rawFile.FullPath = file.FullName;
+                        rawFile.Extension = file.Extension;
+                        rawFile.SizeBytes = file.Length;
+                        formattedDirectoryContent.Add(rawFile);
+                        rawFile = new();
+                    }
                 }
-                catch (Exception ex) when (ex is UnauthorizedAccessException || ex is IOException)
-                {
-                    return [];
-                }
+                else { throw new DirectoryNotFoundException($"Папка не найдена: {path}"); }
                 return formattedDirectoryContent;
             }, ct);
         }
@@ -75,21 +69,17 @@ namespace FileManager.Services
         {
             await Task.Run(async () =>
             {
-                try
+                if (File.GetAttributes(sourcePath).HasFlag(FileAttributes.Directory))
                 {
-                    if (File.GetAttributes(sourcePath).HasFlag(FileAttributes.Directory))
-                    {
-                        sourcePath = Path.TrimEndingDirectorySeparator(sourcePath);
-                        var newPath = Path.Combine(destinationDir, Path.GetFileName(sourcePath));
-                        await CopyDirectoryAsync(sourcePath, newPath, progress, ct);
-                    }
-                    else
-                    {
-                        await CopyFileAsync(sourcePath, destinationDir, progress, ct);
-                    }
+                    sourcePath = Path.TrimEndingDirectorySeparator(sourcePath);
+                    var newPath = Path.Combine(destinationDir, Path.GetFileName(sourcePath));
+                    await CopyDirectoryAsync(sourcePath, newPath, progress, ct);
                 }
-                catch (Exception ex) when (ex is FileNotFoundException || ex is DirectoryNotFoundException)
-                { return; }
+                else
+                {
+                    await CopyFileAsync(sourcePath, destinationDir, progress, ct);
+                }
+
             }, ct);
         }
         private async Task CopyFileAsync(string sourcePath, string destinationDir, IProgress<double>? progress = null, CancellationToken ct = default)
@@ -147,6 +137,7 @@ namespace FileManager.Services
                         await CopyDirectoryAsync(dir, Path.Combine(destinationDir, Path.GetFileName(dir)), progress, ct);
                     }
                 }
+                else { throw (new InvalidOperationException("Нельзя скопировать папку саму в себя.")); }
 
             }, ct);
         }
@@ -154,84 +145,60 @@ namespace FileManager.Services
         {
             await Task.Run(async () =>
             {
-                try
-                {
-                    await CopyAsync(sourcePath, destinationDir);
-                    await DeleteAsync(sourcePath);
-                }
-                catch (Exception ex) when (ex is FileNotFoundException || ex is DirectoryNotFoundException)
-                { return; }
+                await CopyAsync(sourcePath, destinationDir);
+                await DeleteAsync(sourcePath);
             });
         }
         public async Task DeleteAsync(string targetPath)
         {
             await Task.Run(async () =>
             {
-                try
+
+                if (File.GetAttributes(targetPath).HasFlag(FileAttributes.Directory))
                 {
-                    if (File.GetAttributes(targetPath).HasFlag(FileAttributes.Directory))
-                    {
-                        Directory.Delete(targetPath, true);
-                    }
-                    else
-                    {
-                        File.Delete(targetPath);
-                    }
+                    Directory.Delete(targetPath, true);
                 }
-                catch (Exception ex) when (ex is FileNotFoundException || ex is DirectoryNotFoundException)
-                { return; }
+                else
+                {
+                    File.Delete(targetPath);
+                }
             });
         }
         public async Task RenameAsync(string targetPath, string newName)
         {
             await Task.Run(async () =>
             {
-                try
+                var parentName = Path.GetDirectoryName(targetPath);
+                if (parentName == null)
+                { return; }
+                else
                 {
-                    var parentName = Path.GetDirectoryName(targetPath);
-                    if (parentName == null)
-                    { return; }
+                    newName = Path.Combine(parentName, newName);
+                    if (File.GetAttributes(targetPath).HasFlag(FileAttributes.Directory))
+                    {
+                        Directory.Move(targetPath, newName);
+                    }
                     else
                     {
-                        newName = Path.Combine(parentName, newName);
-                        if (File.GetAttributes(targetPath).HasFlag(FileAttributes.Directory))
-                        {
-                            Directory.Move(targetPath, newName);
-                        }
-                        else
-                        {
-                            File.Move(targetPath, newName);
-                        }
+                        File.Move(targetPath, newName);
                     }
                 }
-                catch (Exception ex) when (ex is FileNotFoundException || ex is DirectoryNotFoundException)
-                { return; }
             });
         }
         public async Task CreateDirectoryAsync(string parentPath, string folderName)
         {
             await Task.Run(async () =>
             {
-                try
-                {
-                    var folderPath = Path.Combine(parentPath, folderName);
-                    Directory.CreateDirectory(folderPath);
-                }
-                catch (Exception ex) when (ex is FileNotFoundException || ex is DirectoryNotFoundException)
-                { return; }
+                var folderPath = Path.Combine(parentPath, folderName);
+                Directory.CreateDirectory(folderPath);
             });
         }
         public async Task CreateFileAsync(string directoryPath, string fileName)
         {
             await Task.Run(async () =>
             {
-                try
-                {
-                    var filePath = Path.Combine(directoryPath, fileName);
-                    using var fs = File.Create(filePath);
-                }
-                catch (Exception ex) when (ex is FileNotFoundException || ex is DirectoryNotFoundException)
-                { return; }
+                var filePath = Path.Combine(directoryPath, fileName);
+                using var fs = File.Create(filePath);
             });
         }
     }

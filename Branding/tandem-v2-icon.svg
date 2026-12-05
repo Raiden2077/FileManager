@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" role="img" aria-label="Tandem file manager icon, alternative">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0C1024"/>
+      <stop offset="0.55" stop-color="#141A33"/>
+      <stop offset="1" stop-color="#241B4A"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.45" r="0.6">
+      <stop offset="0" stop-color="#A78BFA" stop-opacity="0.2"/>
+      <stop offset="1" stop-color="#A78BFA" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="teal" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#5EEAD4"/>
+      <stop offset="0.5" stop-color="#22D3EE"/>
+      <stop offset="1" stop-color="#0EA5E9"/>
+    </linearGradient>
+    <linearGradient id="violet" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#C4B5FD"/>
+      <stop offset="0.5" stop-color="#8B5CF6"/>
+      <stop offset="1" stop-color="#6366F1"/>
+    </linearGradient>
+    <linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.22"/>
+      <stop offset="0.5" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="170%">
+      <feDropShadow dx="0" dy="26" stdDeviation="28" flood-color="#020617" flood-opacity="0.5"/>
+    </filter>
+  </defs>
+
+  <rect width="1024" height="1024" rx="220" fill="url(#bg)"/>
+  <rect width="1024" height="1024" rx="220" fill="url(#glow)"/>
+  <rect x="6" y="6" width="1012" height="1012" rx="214" fill="none" stroke="#FFFFFF" stroke-opacity="0.06" stroke-width="2"/>
+
+  <!-- back folder -->
+  <g filter="url(#shadow)">
+    <rect x="240" y="230" width="190" height="90" rx="32" fill="url(#violet)"/>
+    <rect x="240" y="292" width="500" height="380" rx="48" fill="url(#violet)"/>
+    <rect x="240" y="292" width="500" height="380" rx="48" fill="none" stroke="#FFFFFF" stroke-opacity="0.2" stroke-width="2"/>
+  </g>
+
+  <!-- document peeking out -->
+  <g filter="url(#shadow)">
+    <rect x="560" y="336" width="172" height="250" rx="22" fill="#F8FAFC"/>
+    <rect x="586" y="364" width="120" height="12" rx="6" fill="#CBD5E1"/>
+    <rect x="586" y="392" width="84" height="12" rx="6" fill="#E2E8F0"/>
+  </g>
+
+  <!-- front folder -->
+  <g filter="url(#shadow)">
+    <rect x="300" y="340" width="190" height="90" rx="32" fill="url(#teal)"/>
+    <rect x="300" y="402" width="500" height="380" rx="48" fill="url(#teal)"/>
+    <rect x="300" y="402" width="500" height="380" rx="48" fill="url(#sheen)"/>
+    <rect x="300" y="402" width="500" height="380" rx="48" fill="none" stroke="#FFFFFF" stroke-opacity="0.28" stroke-width="2"/>
+  </g>
+</svg>

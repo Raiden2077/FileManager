@@ -10,8 +10,8 @@
         mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
         x:Class="FileManager.Views.MainWindow"
         x:DataType="vm:MainViewModel"
-        Icon="/Assets/avalonia-logo.ico"
-        Title="FileManager">
+        Icon="/Assets/tandem.ico"
+        Title="Tandem">
 
     <Window.Styles>
         <Style Selector="Border.pane-border.single">
@@ -26,36 +26,67 @@
         <Style Selector="Border.pane-border.active">
             <Setter Property="BorderBrush" Value="{DynamicResource SystemAccentColor}"/>
         </Style>
+        <Style Selector="Border.overlay-backdrop">
+            <Setter Property="Background" Value="#A6000000"/>
+        </Style>
+        <Style Selector="Border.overlay-card">
+            <Setter Property="HorizontalAlignment" Value="Center"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Margin" Value="16"/>
+            <Setter Property="Padding" Value="16"/>
+            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Background" Value="{DynamicResource SystemControlBackgroundChromeMediumBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource SystemControlForegroundBaseMediumLowBrush}"/>
+            <Setter Property="BoxShadow" Value="0 8 28 0 #99000000"/>
+            <Setter Property="MinWidth" Value="300"/>
+        </Style>
     </Window.Styles>
+
     <Window.Resources>
         <conv:DirectoryTypeConverter x:Key="DirTypeConverter"/>
         <conv:DirectoryColorConverter x:Key="DirColorConverter"/>
     </Window.Resources>
+
+    <Window.KeyBindings>
+        <KeyBinding Gesture="Ctrl+C" Command="{Binding CopyCommand}" />
+        <KeyBinding Gesture="Ctrl+X" Command="{Binding MoveCommand}" />
+        <KeyBinding Gesture="Ctrl+V" Command="{Binding PasteCommand}" />
+        <KeyBinding Gesture="Ctrl+N" Command="{Binding OpenCreateFileDialogCommand}" />
+        <KeyBinding Gesture="Ctrl+Shift+N" Command="{Binding OpenCreateDirectoryDialogCommand}" />
+        <KeyBinding Gesture="Delete" Command="{Binding DeletionRequestCommand}" />
+
+        <KeyBinding Gesture="F5" Command="{Binding ActivePane.RefreshCommand}" />
+        <KeyBinding Gesture="Ctrl+R" Command="{Binding ActivePane.RefreshCommand}" />
+        <KeyBinding Gesture="Ctrl+H" Command="{Binding ToggleShowingHiddenFilesCommand}" />
+        <KeyBinding Gesture="F11" Command="{Binding ToggleSplitModeCommand}" />
+        <KeyBinding Gesture="Space" Command="{Binding OpenPreviewCommand}" />
+    </Window.KeyBindings>
+
     <Design.DataContext>
         <vm:MainViewModel />
     </Design.DataContext>
 
     <Grid RowDefinitions="Auto, *, Auto">
-       <Menu Grid.Row="0"
-          Background="{DynamicResource SystemControlBackgroundChromeMediumBrush}"
-          BorderThickness="0,0,0,1"
-          BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}">
-
+        <Menu Grid.Row="0"
+              Background="{DynamicResource SystemControlBackgroundChromeMediumBrush}"
+              BorderThickness="0,0,0,1"
+              BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}">
             <MenuItem Header="_Файл">
                 <MenuItem Header="Создать">
-                    <MenuItem Header="Папку" Command="{Binding OpenCreateDirectoryDialogCommand}"/>
-                    <MenuItem Header="Файл" Command="{Binding OpenCreateFileDialogCommand}"/>
+                    <MenuItem Header="Папку" Command="{Binding OpenCreateDirectoryDialogCommand}" InputGesture="F7"/>
+                    <MenuItem Header="Файл" Command="{Binding OpenCreateFileDialogCommand}" InputGesture="Ctrl+N"/>
                 </MenuItem>
-                <MenuItem Header="Переименовать" Command="{Binding OpenRenameDialogCommand}"/>
+                <MenuItem Header="Переименовать" Command="{Binding OpenRenameDialogCommand}" InputGesture="F2"/>
                 <Separator/>
                 <MenuItem Header="_Выход" Click="OnExitClick"/>
             </MenuItem>
             <MenuItem Header="_Правка">
-                <MenuItem Header="Копировать" Command="{Binding CopyCommand}"/>
-                <MenuItem Header="Вырезать" Command="{Binding MoveCommand}"/>
-                <MenuItem Header="Вставить" Command="{Binding PasteCommand}"/>
+                <MenuItem Header="Копировать" Command="{Binding CopyCommand}" InputGesture="Ctrl+C"/>
+                <MenuItem Header="Вырезать" Command="{Binding MoveCommand}" InputGesture="Ctrl+X"/>
+                <MenuItem Header="Вставить" Command="{Binding PasteCommand}" InputGesture="Ctrl+V"/>
                 <Separator/>
-                <MenuItem Header="Удалить" Command="{Binding DeleteCommand}"/>
+                <MenuItem Header="Удалить" Command="{Binding DeletionRequestCommand}" InputGesture="Delete"/>
             </MenuItem>
             <MenuItem Header="_Справка">
                 <MenuItem Header="Настройки">
@@ -76,11 +107,12 @@
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
+
             <TreeView Grid.Column="0"
-              ItemsSource="{Binding DirectoryTree}"
-              IsVisible="{Binding !IsSplitMode}"
-              SelectionChanged="OnTreeSelectionChanged"
-              Background="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}">
+                      ItemsSource="{Binding DirectoryTree}"
+                      IsVisible="{Binding !IsSplitMode}"
+                      SelectionChanged="OnTreeSelectionChanged"
+                      Background="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}">
                 <TreeView.Styles>
                     <Style Selector="TreeViewItem">
                         <Setter Property="IsExpanded" x:DataType="models:DirectoryNodeModel" Value="{Binding IsExpanded, Mode=TwoWay}"/>
@@ -89,16 +121,19 @@
                 <TreeView.ItemTemplate>
                     <TreeDataTemplate x:DataType="models:DirectoryNodeModel" ItemsSource="{Binding SubDirectories}">
                         <StackPanel Orientation="Horizontal" Spacing="6">
-                            <PathIcon Data="{Binding NodeType, Converter={StaticResource DirTypeConverter}}" Foreground="{Binding NodeType, Converter={StaticResource DirColorConverter}}" Height="14" Width="14"/>
+                            <PathIcon Data="{Binding NodeType, Converter={StaticResource DirTypeConverter}}"
+                                      Foreground="{Binding NodeType, Converter={StaticResource DirColorConverter}}"
+                                      Height="14" Width="14"/>
                             <TextBlock Text="{Binding Name}"/>
                         </StackPanel>
                     </TreeDataTemplate>
                 </TreeView.ItemTemplate>
             </TreeView>
-            <GridSplitter Grid.Column="1" IsVisible="{Binding !IsSplitMode}" 
-                          Background="{DynamicResource SystemControlForegroundBaseLowBrush}" 
-                          Width="1"
-                          MinWidth="1"/>
+
+            <GridSplitter Grid.Column="1" IsVisible="{Binding !IsSplitMode}"
+                          Background="{DynamicResource SystemControlForegroundBaseLowBrush}"
+                          Width="1" MinWidth="1"/>
+
             <Border Classes="pane-border"
                     Classes.active="{Binding IsLeftPaneActive}"
                     Classes.single="{Binding !IsSplitMode}"
@@ -106,9 +141,11 @@
                     Background="{DynamicResource SystemRegionBrush}">
                 <views:FilePaneView DataContext="{Binding LeftPane}" PointerPressed="OnLeftPanePressed" />
             </Border>
-            <GridSplitter Grid.Column="3" IsVisible="{Binding IsSplitMode}" 
-                          Background="{DynamicResource SystemControlForegroundBaseLowBrush}" 
+
+            <GridSplitter Grid.Column="3" IsVisible="{Binding IsSplitMode}"
+                          Background="{DynamicResource SystemControlForegroundBaseLowBrush}"
                           Width="3" MinWidth="3"/>
+
             <Border Classes="pane-border"
                     Classes.active="{Binding IsRightPaneActive}"
                     IsVisible="{Binding IsSplitMode}"
@@ -117,11 +154,12 @@
                 <views:FilePaneView DataContext="{Binding RightPane}" PointerPressed="OnRightPanePressed" />
             </Border>
         </Grid>
+
         <Border Grid.Row="2"
-            Background="{DynamicResource SystemControlBackgroundChromeMediumBrush}"
-            BorderThickness="0,1,0,0"
-            BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}"
-            Padding="8,4">
+                Background="{DynamicResource SystemControlBackgroundChromeMediumBrush}"
+                BorderThickness="0,1,0,0"
+                BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}"
+                Padding="8,4">
             <Grid ColumnDefinitions="*, Auto">
                 <TextBlock Grid.Column="0" Text="{Binding StatusMessage}" VerticalAlignment="Center" />
                 <ProgressBar Grid.Column="1" Width="150" Minimum="0" Maximum="100"
@@ -129,36 +167,44 @@
                              IsVisible="{Binding IsBusy}" />
             </Grid>
         </Border>
-        <Border Grid.RowSpan="3" IsVisible="{Binding IsDialogOpen}" Background="#80000000">
-            <Border HorizontalAlignment="Center" VerticalAlignment="Center" 
-                    Margin="10" Padding="10" 
-                    CornerRadius="10" BorderThickness="5" 
-                    Background="{DynamicResource SystemRegionBrush}" BorderBrush="{DynamicResource SystemRegionBrush}"
-                    MinWidth="300">
-                <Grid RowDefinitions="Auto, Auto, Auto" ColumnDefinitions="*, *" RowSpacing="10" VerticalAlignment="Center">
-                    <TextBlock Text="{Binding DialogTitle}" Grid.Row="0" Grid.ColumnSpan="2" HorizontalAlignment="Center"/>
-                    <TextBox Text="{Binding InputName}" Grid.Row="1" Grid.ColumnSpan="2"/>
+
+        <!-- Диалог ввода -->
+        <Border Classes="overlay-backdrop" Grid.RowSpan="3" IsVisible="{Binding IsDialogOpen}">
+            <Border Classes="overlay-card">
+                <Grid RowDefinitions="Auto, Auto, Auto" ColumnDefinitions="*, *" RowSpacing="12" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding DialogTitle}" Grid.Row="0" Grid.ColumnSpan="2" HorizontalAlignment="Center" FontWeight="SemiBold"/>
+                    <TextBox x:Name="DialogInputBox"
+                             Text="{Binding InputName}"
+                             IsVisible="{Binding IsDialogInputVisible}"
+                             Grid.Row="1" Grid.ColumnSpan="2"/>
                     <StackPanel Grid.Row="2" Grid.ColumnSpan="2" Orientation="Horizontal" Spacing="10" HorizontalAlignment="Center">
                         <Button Content="ОК" IsDefault="True" Command="{Binding ConfirmDialogCommand}" MinWidth="80"/>
                         <Button Content="Отмена" IsCancel="True" Command="{Binding CancelDialogCommand}" MinWidth="80"/>
                     </StackPanel>
-                 </Grid>
+                </Grid>
             </Border>
         </Border>
-        <Border Grid.RowSpan="3" IsVisible="{Binding IsAboutOpen}" Background="#80000000">
-            <Border HorizontalAlignment="Center" VerticalAlignment="Center" 
-                    Margin="10" Padding="10" 
-                    CornerRadius="10" BorderThickness="5" 
-                    Background="{DynamicResource SystemRegionBrush}" BorderBrush="{DynamicResource SystemRegionBrush}"
-                    MinWidth="300">
+
+        <!-- Окно «О программе» -->
+        <Border Classes="overlay-backdrop" Grid.RowSpan="3" IsVisible="{Binding IsAboutOpen}">
+            <Border Classes="overlay-card">
                 <Grid RowDefinitions="Auto, Auto, Auto, Auto" ColumnDefinitions="*" RowSpacing="10" VerticalAlignment="Center">
                     <TextBlock Text="{Binding AppName}" FontSize="20" FontWeight="Bold" Grid.Row="0" HorizontalAlignment="Center"/>
                     <TextBlock Text="{Binding AppVersion}" FontSize="14" FontWeight="SemiBold" Grid.Row="1" Opacity="0.8" HorizontalAlignment="Center"/>
-                    <TextBlock Text="{Binding AuthorName}" FontSize="12" FontWeight="SemiLight" Opacity="0.6" Grid.Row="2" HorizontalAlignment="Center"/>
+                    <TextBlock Text="{Binding AuthorName}" FontSize="12" FontWeight="SemiLight" Opacity="0.7" Grid.Row="2" HorizontalAlignment="Center"/>
                     <Button Content="Закрыть" Grid.Row="3" IsCancel="True" Command="{Binding CloseAboutCommand}" MinWidth="80" HorizontalAlignment="Center"/>
-                 </Grid>
+                </Grid>
+            </Border>
+        </Border>
+
+        <!-- Оверлей предпросмотра -->
+        <Border Classes="overlay-backdrop" Grid.RowSpan="3" IsVisible="{Binding PreviewPane.IsPreviewVisible}">
+            <Border Classes="overlay-card">
+                <StackPanel Orientation="Vertical" Spacing="12" HorizontalAlignment="Center">
+                    <views:PreviewPaneView DataContext="{Binding PreviewPane}"/>
+                    <Button Content="Закрыть" IsCancel="True" Command="{Binding ClosePreviewCommand}" MinWidth="80" HorizontalAlignment="Center"/>
+                </StackPanel>
             </Border>
         </Border>
     </Grid>
-
 </Window>

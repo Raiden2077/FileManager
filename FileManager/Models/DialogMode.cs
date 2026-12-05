@@ -9,6 +9,7 @@ namespace FileManager.Models
         None,
         CreateDirectory,
         CreateFile,
-        Rename
+        Rename,
+        ConfirmDelete
     }
 }

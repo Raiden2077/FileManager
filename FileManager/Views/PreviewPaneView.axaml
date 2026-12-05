@@ -1,0 +1,108 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:views="using:FileManager.Views"
+             xmlns:models="using:FileManager.Models"
+             xmlns:conv="using:FileManager.Converters"
+             xmlns:vm="using:FileManager.ViewModels"
+             xmlns:vlc="clr-namespace:LibVLCSharp.Avalonia;assembly=LibVLCSharp.Avalonia"
+             mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
+             x:DataType="vm:PreviewPaneViewModel"
+             x:Class="FileManager.Views.PreviewPaneView">
+    <UserControl.Resources>
+        <conv:PreviewTypeConverter x:Key="PreviewTypeConverter"/>
+    </UserControl.Resources>
+
+    <Grid RowDefinitions="Auto, *, Auto, Auto, Auto, Auto" ColumnDefinitions="Auto, *" RowSpacing="8" ColumnSpacing="10">
+        <TextBlock Grid.Row="0" Grid.ColumnSpan="2" HorizontalAlignment="Left" TextTrimming="CharacterEllipsis"
+                   Text="{Binding SelectedItem.Name}" FontSize="22" FontWeight="Bold"/>
+
+        <Image Grid.Row="1" Grid.ColumnSpan="2"
+               Stretch="Uniform"
+               MaxWidth="720"
+               MaxHeight="260"
+               IsVisible="{Binding CurrentKind, Converter={StaticResource PreviewTypeConverter}, ConverterParameter=Image}"
+               Source="{Binding CurrentImage}"/>
+
+        <Grid Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2"
+              HorizontalAlignment="Stretch"
+              RowDefinitions="*, Auto, Auto"
+              ColumnDefinitions="Auto, *, Auto"
+              RowSpacing="8"
+              ColumnSpacing="10"
+              IsVisible="{Binding CurrentKind, Converter={StaticResource PreviewTypeConverter}, ConverterParameter=Media}">
+            <vlc:VideoView Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="3"
+                           HorizontalAlignment="Center"
+                           MinWidth="480"
+                           MinHeight="240"
+                           MaxHeight="340"
+                           MediaPlayer="{Binding CurrentMediaPlayer}"/>
+
+            <Slider Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="3"
+                    HorizontalAlignment="Stretch"
+                    Minimum="0"
+                    Maximum="1"
+                    Value="{Binding MediaPosition, Mode=TwoWay}"
+                    PointerPressed="OnSliderPointerPressed"
+                    PointerReleased="OnSliderPointerReleased"
+                    PointerCaptureLost="OnSliderPointerCaptureLost"/>
+
+            <StackPanel Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="3"
+                        Orientation="Horizontal"
+                        HorizontalAlignment="Center"
+                        Spacing="12">
+                <Button Command="{Binding SeekBackwardCommand}"
+                        ToolTip.Tip="Перемотать назад (5 сек)"
+                        Width="44" Height="36"
+                        Padding="0">
+                    <PathIcon Width="18" Height="18"
+                              Data="M11 18V6l-8.5 6 8.5 6zm.5-6l8.5 6V6l-8.5 6z"/>
+                </Button>
+
+                <Button Command="{Binding TogglePlayPauseCommand}"
+                        ToolTip.Tip="Пауза / Воспроизведение"
+                        Width="48" Height="36"
+                        Padding="0">
+                    <Panel>
+                        <PathIcon Width="18" Height="18"
+                                  IsVisible="{Binding IsPlaying}"
+                                  Data="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>
+                        <PathIcon Width="18" Height="18"
+                                  IsVisible="{Binding !IsPlaying}"
+                                  Data="M8 5v14l11-7z"/>
+                    </Panel>
+                </Button>
+
+                <Button Command="{Binding SeekForwardCommand}"
+                        ToolTip.Tip="Перемотать вперёд (5 сек)"
+                        Width="44" Height="36"
+                        Padding="0">
+                    <PathIcon Width="18" Height="18"
+                              Data="M4 18l8.5-6L4 6v12zm9-12v12l8.5-6L13 6z"/>
+                </Button>
+            </StackPanel>
+        </Grid>
+
+        <ScrollViewer Grid.Row="1" Grid.ColumnSpan="2"
+                      MaxHeight="280"
+                      IsVisible="{Binding CurrentKind, Converter={StaticResource PreviewTypeConverter}, ConverterParameter=Text}">
+            <TextBlock Text="{Binding CurrentText}" TextWrapping="Wrap" FontSize="14"/>
+        </ScrollViewer>
+
+        <TextBlock Grid.Row="2" Grid.Column="0" Margin="6, 2, 6, 2"
+                   Text="Сведения" FontSize="16" FontWeight="SemiBold"/>
+        <TextBlock Grid.Row="3" Grid.Column="0" Margin="6, 2, 6, 2"
+                   Text="Тип" FontSize="13"/>
+        <TextBlock Grid.Row="3" Grid.Column="1" Margin="6, 2, 6, 2"
+                   Text="{Binding SelectedItem.Extension}" FontSize="13"/>
+        <TextBlock Grid.Row="4" Grid.Column="0" Margin="6, 2, 6, 2"
+                   Text="Размер" FontSize="13"/>
+        <TextBlock Grid.Row="4" Grid.Column="1" Margin="6, 2, 6, 2"
+                   Text="{Binding SelectedItem.FormattedSize}" FontSize="13"/>
+        <TextBlock Grid.Row="5" Grid.Column="0" Margin="6, 2, 6, 2"
+                   Text="Дата" FontSize="13"/>
+        <TextBlock Grid.Row="5" Grid.Column="1" Margin="6, 2, 6, 2"
+                   Text="{Binding SelectedItem.ModifiedAt, StringFormat='{}{0:dd.MM.yyyy HH:mm}'}" FontSize="13"/>
+    </Grid>
+</UserControl>

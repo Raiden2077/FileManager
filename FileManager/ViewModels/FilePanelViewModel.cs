@@ -14,7 +14,7 @@ using System.Threading.Tasks;
 
 namespace FileManager.ViewModels
 {
-    public partial class FilePanelViewModel : ObservableObject
+    public partial class FilePanelViewModel : ViewModelBase
     {
         private readonly IFileSystem _fileSystem;
         private Stack<string> back;
@@ -53,6 +53,7 @@ namespace FileManager.ViewModels
         private List<FileSystemItemModel> _cashedDirectoryContent = [];
         public IEnumerable<DriveInfo> Drives { get; set; } = [];
         public ObservableCollection<FileSystemItemModel> DirectoryContent { get; set; } = [];
+        public event Action<string>? ErrorOccurred;
 
         [RelayCommand]
         public async Task NavigateToAsync(string path)
@@ -66,17 +67,18 @@ namespace FileManager.ViewModels
             tokenSource = new();
             try
             {
+                ErrorOccurred?.Invoke(string.Empty);
                 if (path != CurrentPath)
                 {
-                    if (addToHistory)
-                    {
-                        back.Push(CurrentPath);
-                        forward.Clear();
-                    }
                     if (!string.IsNullOrEmpty(path))
                     {
                         var newDirectoryContent = await _fileSystem.GetDirectoryContentAsync(path, tokenSource.Token, ShowHiddenFiles);
                         _cashedDirectoryContent.Clear();
+                        if (addToHistory)
+                        {
+                            back.Push(CurrentPath);
+                            forward.Clear();
+                        }
                         foreach (var item in newDirectoryContent)
                         {
                             _cashedDirectoryContent?.Add(item);
@@ -93,6 +95,9 @@ namespace FileManager.ViewModels
                     }
                 }
             }
+            catch (UnauthorizedAccessException) { ErrorOccurred?.Invoke("Отсутствуют права доступа к этой папке"); }
+            catch (DirectoryNotFoundException) { ErrorOccurred?.Invoke("Папка не найдена"); }
+            catch (IOException ex) { ErrorOccurred?.Invoke(ex.Message); }
             catch (Exception ex) when (ex is OperationCanceledException) { return; }
         }
 
@@ -148,7 +153,7 @@ namespace FileManager.ViewModels
                     process.UseShellExecute = true;
                     process.FileName = SelectedItem.FullPath;
                     try { Process.Start(process); }
-                    catch (Exception ex) when (ex is Win32Exception) { StatusMessage = ex.Message; }
+                    catch (Exception ex) when (ex is Win32Exception) { ErrorOccurred?.Invoke(ex.Message); }
                 }
             }
         }
@@ -159,19 +164,25 @@ namespace FileManager.ViewModels
         [RelayCommand]
         public async Task RefreshAsync()
         {
-            if (string.IsNullOrEmpty(CurrentPath)) 
-            { 
+            if (string.IsNullOrEmpty(CurrentPath))
+            {
                 LoadDrives();
                 return;
             }
-
-            var newDirectoryContent = await _fileSystem.GetDirectoryContentAsync(CurrentPath, default, ShowHiddenFiles);
-            _cashedDirectoryContent.Clear();
-            foreach (var item in newDirectoryContent)
+            try
             {
-                _cashedDirectoryContent.Add(item);
+                var newDirectoryContent = await _fileSystem.GetDirectoryContentAsync(CurrentPath, default, ShowHiddenFiles);
+                _cashedDirectoryContent.Clear();
+                foreach (var item in newDirectoryContent)
+                {
+                    _cashedDirectoryContent.Add(item);
+                }
+                ApplyFilter();
             }
-            ApplyFilter();
+            catch (UnauthorizedAccessException) { ErrorOccurred?.Invoke("Отсутствуют права доступа к этой папке"); }
+            catch (DirectoryNotFoundException) { ErrorOccurred?.Invoke("Папка не найдена"); }
+            catch (IOException ex) { ErrorOccurred?.Invoke(ex.Message); }
+            catch (Exception ex) when (ex is OperationCanceledException) { return; }
         }
         async partial void OnSelectedDriveChanged(DriveInfo? value)
         {

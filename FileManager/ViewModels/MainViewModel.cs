@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using FileManager.Models;
 using FileManager.Services;
+using LibVLCSharp.Shared;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -15,21 +16,31 @@ using System.Threading.Tasks;
 
 namespace FileManager.ViewModels;
 
-public partial class MainViewModel : ObservableObject
+public partial class MainViewModel : ViewModelBase, IDisposable
 {
     private readonly IFileSystem _fileSystem;
+    private readonly IPreview _preview;
+    private readonly LibVLC _libVLC;
+    private string _pendingDeletePath = string.Empty;
+    private bool _disposed = false;
     public FilePanelViewModel LeftPane { get; set; }
     public FilePanelViewModel RightPane { get; set; }
+    public PreviewPaneViewModel PreviewPane { get; set; }
     private List<(string DisplayName, Environment.SpecialFolder Folder, DirectoryNodeType NodeType)> quickAcces = [("Рабочий стол", Environment.SpecialFolder.Desktop, DirectoryNodeType.Desktop),
             ("Документы", Environment.SpecialFolder.MyDocuments, DirectoryNodeType.Documents),
             ("Изображения", Environment.SpecialFolder.MyPictures, DirectoryNodeType.Pictures),
             ("Видео", Environment.SpecialFolder.MyVideos, DirectoryNodeType.Videos)];
-    public MainViewModel() : this(new LocalFileSystemService(), new FilePanelViewModel(), new FilePanelViewModel()) { }
-    public MainViewModel(IFileSystem fileSystem, FilePanelViewModel leftPane, FilePanelViewModel rightPane)
+    public MainViewModel() : this(new LocalFileSystemService(), new PreviewService(), new FilePanelViewModel(), new FilePanelViewModel()) { }
+    public MainViewModel(IFileSystem fileSystem, IPreview preview, FilePanelViewModel leftPane, FilePanelViewModel rightPane)
     {
         _fileSystem = fileSystem;
+        _preview = preview;
         LeftPane = leftPane;
         RightPane = rightPane;
+        _libVLC = new LibVLC();
+        PreviewPane = new PreviewPaneViewModel(ActivePane?.SelectedItem, _preview, _libVLC);
+        LeftPane.ErrorOccurred += msg => StatusMessage = msg;
+        RightPane.ErrorOccurred += msg => StatusMessage = msg;
         ActivePane = LeftPane;
         BuildDirectoryTree();
     }
@@ -67,6 +78,9 @@ public partial class MainViewModel : ObservableObject
     public partial string InputName { get; set; } = string.Empty;
 
     [ObservableProperty]
+    public partial bool IsDialogInputVisible { get; set; } = true;
+
+    [ObservableProperty]
     public partial bool IsAboutOpen { get; set; } = false;
 
     [ObservableProperty]
@@ -76,7 +90,7 @@ public partial class MainViewModel : ObservableObject
     public partial string AuthorName { get; set; } = "Бурдин Данил, Н253Б";
 
     [ObservableProperty]
-    public partial string AppName { get; set; } = "Файловый менеджер";
+    public partial string AppName { get; set; } = "Tandem";
 
     [ObservableProperty]
     public partial bool ShowHiddenFiles { get; set; } = false;
@@ -98,6 +112,7 @@ public partial class MainViewModel : ObservableObject
         }
         else
         {
+            PreviewPane.IsPreviewVisible = false;
             IsSplitMode = true;
         }
     }
@@ -225,12 +240,30 @@ public partial class MainViewModel : ObservableObject
     }
 
     [RelayCommand]
-    public async Task DeleteAsync()
+    public void DeletionRequest()
     {
-        if (!isValid()) return;
+        if (IsBusy || IsDialogOpen || ActivePane.SelectedItem is null) return;
+        var item = ActivePane.SelectedItem;
+        if (item.IsDrive)
+        {
+            StatusMessage = "Нельзя удалить диск.";
+            return;
+        }
+        _pendingDeletePath = item.FullPath;
+        DialogTitle = item.IsDirectory
+            ? $"Удалить папку «{item.Name}» со всем содержимым?"
+            : $"Удалить файл «{item.Name}»?";
+        InputName = string.Empty;
+        IsDialogInputVisible = false;
+        _dialogMode = DialogMode.ConfirmDelete;
+        IsDialogOpen = true;
+    }
+
+    public async Task DeleteAsync(string path)
+    {
         try
         {
-            await _fileSystem.DeleteAsync(ActivePane.SelectedItem!.FullPath);
+            await _fileSystem.DeleteAsync(path);
         }
         catch (Exception ex)
         {
@@ -326,18 +359,20 @@ public partial class MainViewModel : ObservableObject
                 }
             }
         }
-        catch
+        catch (Exception ex)
         {
-
+            StatusMessage = ex.Message;
+            node.IsExpanded = false;
         }
     }
 
     [RelayCommand]
     public void OpenCreateDirectoryDialog()
     {
-        if (string.IsNullOrEmpty(ActivePane.CurrentPath)) return;
+        if (string.IsNullOrEmpty(ActivePane.CurrentPath) || IsDialogOpen) return;
         DialogTitle = "Введите название папки...";
         InputName = string.Empty;
+        IsDialogInputVisible = true;
         _dialogMode = DialogMode.CreateDirectory;
         IsDialogOpen = true;
     }
@@ -345,9 +380,10 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand]
     public void OpenCreateFileDialog()
     {
-        if (string.IsNullOrEmpty(ActivePane.CurrentPath)) return;
+        if (string.IsNullOrEmpty(ActivePane.CurrentPath) || IsDialogOpen) return;
         DialogTitle = "Введите название файла...";
         InputName = string.Empty;
+        IsDialogInputVisible = true;
         _dialogMode = DialogMode.CreateFile;
         IsDialogOpen = true;
     }
@@ -355,9 +391,10 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand]
     public void OpenRenameDialog()
     {
-        if (string.IsNullOrEmpty(ActivePane.CurrentPath) || ActivePane.SelectedItem is null) return;
+        if (string.IsNullOrEmpty(ActivePane.CurrentPath) || ActivePane.SelectedItem is null || IsDialogOpen) return;
         DialogTitle = "Введите новое название...";
         InputName = ActivePane.SelectedItem.Name;
+        IsDialogInputVisible = true;
         _dialogMode = DialogMode.Rename;
         IsDialogOpen = true;
     }
@@ -367,11 +404,28 @@ public partial class MainViewModel : ObservableObject
     {
         IsDialogOpen = false;
         InputName = string.Empty;
+        _pendingDeletePath = string.Empty;
+        _dialogMode = DialogMode.None;
     }
 
     [RelayCommand]
     public async Task ConfirmDialogAsync()
     {
+        if (_dialogMode == DialogMode.ConfirmDelete)
+        {
+            var pathToDelete = _pendingDeletePath;
+            IsDialogOpen = false;
+            InputName = string.Empty;
+            _pendingDeletePath = string.Empty;
+            _dialogMode = DialogMode.None;
+
+            if (!string.IsNullOrEmpty(pathToDelete))
+            {
+                await DeleteAsync(pathToDelete);
+            }
+            return;
+        }
+
         if (string.IsNullOrWhiteSpace(InputName)) return;
         switch (_dialogMode)
         {
@@ -387,6 +441,7 @@ public partial class MainViewModel : ObservableObject
         }
         IsDialogOpen = false;
         InputName = string.Empty;
+        _pendingDeletePath = string.Empty;
         _dialogMode = DialogMode.None;
     }
 
@@ -409,6 +464,25 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand]
     public void CloseAbout() => IsAboutOpen = false;
 
+    [RelayCommand]
+    public void ClosePreview()
+    {
+        PreviewPane.SelectedItem = null;
+        PreviewPane.IsPreviewVisible = false;
+        PreviewPane.CurrentMediaPlayer?.Stop();
+        PreviewPane.MediaPosition = 0;
+    }
+
+    [RelayCommand]
+    public async Task OpenPreviewAsync()
+    {
+        if (ActivePane.SelectedItem != null)
+        {
+            PreviewPane.SelectedItem = ActivePane.SelectedItem;
+            PreviewPane.IsPreviewVisible = true;
+            await PreviewPane.OpenPreviewCommand.ExecuteAsync(null);
+        }
+    }
     [RelayCommand]
     public void ToggleShowingHiddenFiles()
     {
@@ -456,6 +530,13 @@ public partial class MainViewModel : ObservableObject
         LeftPane.ShowHiddenFiles = value;
         RightPane.ShowHiddenFiles = value;
         BuildDirectoryTree();
+    }
+    public void Dispose()
+    {
+        if (_disposed) return;
+        _disposed = true;
+        PreviewPane.Dispose();
+        _libVLC.Dispose();
     }
 
 }
